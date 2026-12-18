@@ -1,0 +1,7 @@
+# Feodo Tracker synthetic fixture
+first_seen_utc,dst_ip,dst_port,c2_status,last_online,malware
+2026-12-01 10:00:00,91.198.174.2,443,online,2026-12-17,Emotet
+2026-12-01 10:00:00,91.198.174.3,443,offline,2026-12-17,Emotet
+2026-09-01 10:00:00,91.198.174.4,443,online,2026-10-01,Emotet
+2026-12-01 10:00:00,192.168.1.5,443,online,2026-12-17,Emotet
+2026-12-02 10:00:00,91.198.174.2,8443,online,2026-12-18,Emotet
