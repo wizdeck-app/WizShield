@@ -1,0 +1,3 @@
+*.pem
+backend/dist/
+__pycache__/
