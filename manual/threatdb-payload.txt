@@ -2,6 +2,7 @@
 # cada acierto es una señal explicable, no una prueba por sí solo.
 # Los hashes conocidos se añaden solo con fuente verificable; no se inventan.
 version:2026.12.18.4
+key-transition:wizshield-db-2026|wizshield-db-2027|1|20805|21901|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6KpfFriFpjO+p//8V67e4qn1ZFhPG0Gw1xZJ1B7Cb41A4b07ZbfjOeNOsMAozUxRUCCAt1WDq4fIe/9jtp8Idw==|MEYCIQD0fLYfjS746rvsoNqqgAsA3LbKd7eZ/nZTEN78U9lz4gIhAPiJ3NW7cXzWfkVjO4C/1oVCNJb99h4vrlbopnOlg1ED
 source:wizshield-rules|Reglas propias WizShield|Propias, curadas con pruebas
 source:eicar|Archivo de prueba EICAR|Solo prueba, no malware real
 source:feodo|abuse.ch Feodo Tracker|CC0 segun terminos actuales; verificar al importar
