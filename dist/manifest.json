@@ -1,0 +1,106 @@
+{
+  "product": "WizShield ThreatDb",
+  "format": 2,
+  "version": "2026.12.18.2024",
+  "issued": "2026-12-18",
+  "expires": "2027-01-01",
+  "issued_epoch_day": 20805,
+  "expires_epoch_day": 20819,
+  "key_id": "wizshield-db-2026",
+  "key_epoch": 0,
+  "generated_at": "2026-12-18T20:24:56Z",
+  "files": {
+    "threatdb.wizdb": {
+      "bytes": 3825866,
+      "sha256": "c39cb18aa801ccf1114049a4d4d3da768f7b9b85fdb40419a77685af639721f3"
+    },
+    "threatdb.wizdb.gz": {
+      "bytes": 1275023,
+      "sha256": "1460abcde4b44894a28562529d99ce335974a63dea75ba04e3ce8e740695c416"
+    }
+  },
+  "counts": {
+    "domains_total": 132042,
+    "domains_by_source": {
+      "certpl": 127070,
+      "certpl-exact": 4972
+    },
+    "domains_by_category": {
+      "phishing": 132042
+    },
+    "domains_corroborated": 0,
+    "intel_total": 11413,
+    "intel_by_type": {
+      "cert-sha1": 11413
+    },
+    "intel_corroborated": 0,
+    "curated_lines_kept": 35
+  },
+  "sources": [
+    {
+      "id": "certpl",
+      "name": "CERT Polska Warning List",
+      "license": "Uso libre incluido comercial (cert.pl, sin clave)",
+      "url": "https://hole.cert.pl/domains/v2/domains.json",
+      "info_url": "https://cert.pl/en/warning-list/",
+      "status": "ok",
+      "count": 132042
+    },
+    {
+      "id": "feodo",
+      "name": "abuse.ch Feodo Tracker",
+      "license": "CC0-1.0",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.csv",
+      "info_url": "https://abuse.ch/terms-of-use/",
+      "status": "ok",
+      "count": 0
+    },
+    {
+      "id": "sslbl",
+      "name": "abuse.ch SSLBL",
+      "license": "CC0-1.0",
+      "url": "https://sslbl.abuse.ch/blacklist/sslblacklist.csv",
+      "info_url": "https://abuse.ch/terms-of-use/",
+      "status": "ok",
+      "count": 11413
+    },
+    {
+      "id": "tranco",
+      "name": "MISP warninglists tranco10k (filtro anti-FP)",
+      "license": "CC0-1.0",
+      "url": "https://raw.githubusercontent.com/MISP/misp-warninglists/master/lists/tranco10k/list.json",
+      "info_url": "https://github.com/MISP/misp-warninglists",
+      "status": "ok",
+      "count": 10000
+    }
+  ],
+  "filters": {
+    "certpl": {
+      "rows": 132131,
+      "deleted": 52,
+      "expired": 37,
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "certpl_classification": {
+      "block": 127070,
+      "exact": 4972,
+      "tranco": 0,
+      "legit": 0,
+      "shared-suffix": 0
+    },
+    "feodo": {
+      "rows": 5,
+      "offline": 4,
+      "expired": 1,
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "sslbl": {
+      "rows": 11413,
+      "invalid": 0,
+      "duplicates": 0
+    }
+  },
+  "notes": []
+}
