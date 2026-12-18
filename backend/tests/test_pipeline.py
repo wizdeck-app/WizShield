@@ -405,6 +405,51 @@ class EndToEndTest(unittest.TestCase):
             capture_output=True, text=True, env=env)
         self.assertNotEqual(proc.returncode, 0)
 
+    def _verify_sig(self, payload, sig_b64):
+        payload_path = os.path.join(self.tmp, "sign-check.bin")
+        sig_path = os.path.join(self.tmp, "sign-check.sig")
+        with open(payload_path, "wb") as f:
+            f.write(payload)
+        with open(sig_path, "wb") as f:
+            f.write(base64.b64decode(sig_b64))
+        verify = subprocess.run(
+            ["openssl", "dgst", "-sha256", "-verify", self.pub,
+             "-signature", sig_path, payload_path],
+            capture_output=True, text=True)
+        self.assertEqual(verify.returncode, 0,
+                         verify.stdout + verify.stderr)
+
+    def test_clave_secret_formatos(self):
+        # El secret de CI puede llegar como PEM completo o como base64
+        # DER sin cabecera (PKCS#8 o SEC1); todos deben firmar igual.
+        payload = b"payload de prueba wizshield"
+        with open(self.key, encoding="utf-8") as f:
+            sec1_pem = f.read()
+        pkcs8 = subprocess.run(
+            ["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", self.key],
+            check=True, capture_output=True, text=True).stdout
+
+        def body(pem):
+            return "".join(ln.strip() for ln in pem.splitlines()
+                           if ln and not ln.startswith("-----"))
+
+        for value in (sec1_pem, pkcs8, body(sec1_pem), body(pkcs8),
+                      base64.b64encode(pkcs8.encode()).decode()):
+            self._verify_sig(payload,
+                             pipeline.sign_payload(payload, value))
+
+    def test_clave_publica_o_basura_no_firma_ni_se_imprime(self):
+        pub_der = subprocess.run(
+            ["openssl", "pkey", "-pubin", "-in", self.pub,
+             "-outform", "DER"],
+            check=True, capture_output=True).stdout
+        for value in (base64.b64encode(pub_der).decode(),
+                      "esto-no-es-una-clave", ""):
+            with self.assertRaises(pipeline.SourceError) as ctx:
+                pipeline.sign_payload(b"payload", value)
+            if value:
+                self.assertNotIn(value, str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

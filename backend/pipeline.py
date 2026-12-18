@@ -13,8 +13,9 @@ propia (reglas/hash) y emite una base ThreatDb v2 firmada ECDSA P-256:
 
 Solo biblioteca estándar de Python 3. La clave privada de firma nunca se
 lee ni se imprime aquí: se pasa por ruta (--key) a `openssl`, o llega por
-la variable de entorno WIZSHIELD_THREATDB_KEY (ruta o PEM, p. ej. desde
-un secret de GitHub Actions) y en ese caso se materializa en un temporal
+la variable de entorno WIZSHIELD_THREATDB_KEY (ruta, PEM o base64 DER
+sin cabecera, p. ej. desde un secret de GitHub Actions) y en ese caso
+se materializa en un temporal
 0600 que se borra al firmar. Nunca debe estar en el repositorio.
 
 Uso:
@@ -615,41 +616,87 @@ def dom_lines(domains):
 
 
 # ---------------------------------------------------------------- firma
+def _key_pem_candidates(key_arg):
+    """PEM(s) candidatos desde el valor recibido, sin imprimirlo nunca.
+
+    Acepta PEM completo (con saltos reales o literales \\n) y base64 DER
+    sin cabecera PEM (PKCS#8 o SEC1, tal como sale de Termux/openssl al
+    copiar solo el cuerpo), incluido base64 de un PEM completo. Devuelve
+    [] si el valor no tiene ninguno de esos formatos; openssl decide
+    después si el candidato es una clave privada válida."""
+    value = key_arg.strip().strip("\"'")
+    if "-----BEGIN" in value:
+        return [value.replace("\\r\\n", "\n").replace("\\n", "\n")]
+    compact = re.sub(r"\s+", "", value.replace("\\n", ""))
+    compact = compact.translate(str.maketrans("-_", "+/"))
+    compact += "=" * (-len(compact) % 4)
+    try:
+        der = base64.b64decode(compact, validate=True)
+    except Exception:
+        return []
+    if b"-----BEGIN" in der:
+        try:
+            return [der.decode("utf-8")]
+        except UnicodeDecodeError:
+            return []
+    encoded = base64.b64encode(der).decode("ascii")
+    body = "\n".join(encoded[i:i + 64]
+                     for i in range(0, len(encoded), 64))
+    return ["-----BEGIN {}-----\n{}\n-----END {}-----\n".format(
+        label, body, label)
+        for label in ("PRIVATE KEY", "EC PRIVATE KEY")]
+
+
 def sign_payload(payload_bytes, key_arg):
     """Firma ECDSA P-256 con openssl. La clave se pasa por ruta; si el
-    valor es un PEM (secret de CI), se escribe en temporal 0600 y se
-    borra. Nunca se imprime ni se copia a ningún sitio."""
-    key_path, temp_key = None, None
-    if key_arg and "-----BEGIN" in key_arg:
-        fd, temp_key = tempfile.mkstemp(prefix="wizshield-key-")
-        try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(key_arg if key_arg.endswith("\n")
-                        else key_arg + "\n")
-        except Exception:
-            os.unlink(temp_key)
-            raise
-        key_path = temp_key
-    elif key_arg and os.path.isfile(key_arg):
-        key_path = key_arg
-    else:
+    valor es un PEM o base64 DER (secret de CI), se escribe en temporal
+    0600 y se borra. Nunca se imprime ni se copia a ningún sitio."""
+    if not key_arg or not key_arg.strip():
         raise SourceError("falta la clave de firma (--key o "
                           "WIZSHIELD_THREATDB_KEY); sin clave no se publica")
+    if os.path.isfile(key_arg):
+        candidates = [None]  # None = usar la ruta tal cual
+    else:
+        candidates = _key_pem_candidates(key_arg)
+    if not candidates:
+        raise SourceError(
+            "la clave de firma recibida no es PEM ni base64 DER válido "
+            "(revisa el secret THREATDB_SIGNING_KEY: debe ser la clave "
+            "privada completa); sin clave válida no se publica")
     payload_fd, payload_path = tempfile.mkstemp(prefix="wizshield-payload-")
     sig_path = payload_path + ".sig"
     try:
         with os.fdopen(payload_fd, "wb") as f:
             f.write(payload_bytes)
-        subprocess.run(["openssl", "dgst", "-sha256", "-sign", key_path,
-                        "-out", sig_path, payload_path],
-                       check=True, capture_output=True)
-        with open(sig_path, "rb") as f:
-            return base64.b64encode(f.read()).decode("ascii")
-    except subprocess.CalledProcessError:
-        raise SourceError("openssl no pudo firmar (¿clave no válida?)")
+        for pem in candidates:
+            temp_key = None
+            try:
+                if pem is None:
+                    key_path = key_arg
+                else:
+                    fd, temp_key = tempfile.mkstemp(
+                        prefix="wizshield-key-")
+                    os.fchmod(fd, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as f:
+                        f.write(pem if pem.endswith("\n") else pem + "\n")
+                    key_path = temp_key
+                subprocess.run(
+                    ["openssl", "dgst", "-sha256", "-sign", key_path,
+                     "-out", sig_path, payload_path],
+                    check=True, capture_output=True)
+                with open(sig_path, "rb") as f:
+                    return base64.b64encode(f.read()).decode("ascii")
+            except subprocess.CalledProcessError:
+                continue
+            finally:
+                if temp_key and os.path.exists(temp_key):
+                    os.unlink(temp_key)
+        raise SourceError(
+            "openssl no pudo firmar: la clave recibida no es una clave "
+            "privada válida (¿se pegó la pública en el secret "
+            "THREATDB_SIGNING_KEY?); no se publica nada")
     finally:
-        for p in (payload_path, sig_path, temp_key):
+        for p in (payload_path, sig_path):
             if p and os.path.exists(p):
                 os.unlink(p)
 
@@ -860,8 +907,9 @@ def main(argv=None):
                     help="directorio de salida")
     ap.add_argument("--key", default=os.environ.get(
         "WIZSHIELD_THREATDB_KEY"),
-        help="ruta a la clave privada ECDSA P-256, o PEM por entorno "
-             "WIZSHIELD_THREATDB_KEY (secret de CI); nunca en el repo")
+        help="ruta a la clave privada ECDSA P-256, o PEM/base64 DER "
+             "por entorno WIZSHIELD_THREATDB_KEY (secret de CI); "
+             "nunca en el repo")
     ap.add_argument("--key-id", default="wizshield-db-2026")
     ap.add_argument("--key-epoch", type=int, default=0)
     ap.add_argument("--sequence", type=int, default=1,
