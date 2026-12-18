@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Descargar el repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Tests del pipeline y del verificador (sin red)
         run: python3 -m unittest discover -s backend/tests -v
@@ -52,8 +52,12 @@ jobs:
           )
           EOF
           echo "Firmando como $KEY_ID época $KEY_EPOCH"
-          SEQ=$(date -u +%H%M | sed 's/^0*//')
-          SEQ=${SEQ:-1}
+          CANDIDATE=$(date -u +%H%M | sed 's/^0*//')
+          CANDIDATE=${CANDIDATE:-1}
+          # Versionado monotónico: la guarda consulta la versión pública
+          # vigente y devuelve una secuencia estrictamente superior; si
+          # no puede comprobarla, falla y no se publica nada.
+          SEQ=$(python3 backend/version_guard.py --candidate-seq "$CANDIDATE")
           python3 backend/pipeline.py \
             --curated manual/threatdb-payload.txt \
             --out backend/dist \
