@@ -1,0 +1,14 @@
+[
+ {"RegisterPositionId": 1, "DomainAddress": "phishing-banco.example-phish.com", "InsertDate": "2026-12-10T08:00:00", "DeleteDate": null},
+ {"RegisterPositionId": 2, "DomainAddress": "PHISHING-BANCO.example-phish.com", "InsertDate": "2026-12-12", "DeleteDate": null},
+ {"RegisterPositionId": 3, "DomainAddress": "borrado.example-phish.com", "InsertDate": "2026-12-01", "DeleteDate": "2026-12-15"},
+ {"RegisterPositionId": 4, "DomainAddress": "caducado.example-phish.com", "InsertDate": "2026-01-01", "DeleteDate": null},
+ {"RegisterPositionId": 5, "DomainAddress": "estafa-banco.evil-host.github.io", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 6, "DomainAddress": "github.io", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 7, "DomainAddress": "google.com", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 8, "DomainAddress": "login.ejemplo-popular.com", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 9, "DomainAddress": "paypal.com", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 10, "DomainAddress": "bad_domain!.com", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 11, "DomainAddress": "banco-seguro-ñ.example-phish.es", "InsertDate": "2026-12-10", "DeleteDate": null},
+ {"RegisterPositionId": 12, "DomainAddress": "192.168.1.1", "InsertDate": "2026-12-10", "DeleteDate": null}
+]
