@@ -1,0 +1,54 @@
+# WizShield ThreatDb — watchdog interno (Fase C, solo lectura).
+# Comprueba cada hora que el manifest de threatdb-latest es fresco
+# (<24 h), que threatdb.yml sigue activo y que su cron publica.
+# Alerta privada: si algo falla, este job sale en rojo y GitHub
+# notifica al propietario; NO se crean issues ni se publica
+# información operativa. Sin acceso a secrets: no firma ni publica.
+# Punto ciego conocido: si GitHub desactiva los cron del repo por
+# inactividad, este watchdog también se detiene; lo cubre la
+# vigilancia externa (Fase D).
+
+name: watchdog
+
+on:
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar manifest vigente y estado de Actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/watchdog
+          # Si la descarga falla, el fichero no existirá y el
+          # watchdog alertará (exit 2) en el paso siguiente.
+          curl -fsSL --retry 2 \
+            "https://github.com/${{ github.repository }}/releases/download/threatdb-latest/manifest.json" \
+            -o /tmp/watchdog/manifest.json || true
+          gh api "repos/${{ github.repository }}/actions/workflows/threatdb.yml" \
+            > /tmp/watchdog/workflow.json || true
+          gh api "repos/${{ github.repository }}/actions/workflows/threatdb.yml/runs?per_page=20" \
+            > /tmp/watchdog/runs.json || true
+
+      - name: Evaluar frescura del manifest y salud del cron
+        run: |
+          python3 backend/watchdog.py \
+            --manifest /tmp/watchdog/manifest.json \
+            --workflow /tmp/watchdog/workflow.json \
+            --runs /tmp/watchdog/runs.json
