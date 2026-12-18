@@ -1,0 +1,83 @@
+# WizShield ThreatDb — regenera y publica la base firmada cada 6 horas.
+# Repositorio público => minutos de Actions gratuitos (0 €).
+# Único secreto: THREATDB_SIGNING_KEY (PEM ECDSA P-256). Las fuentes
+# (CERT.PL, abuse.ch CC0, tranco CC0) no necesitan clave.
+
+name: threatdb
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: threatdb
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Tests del pipeline y del verificador (sin red)
+        run: python3 -m unittest discover -s backend/tests -v
+
+      - name: Generar y firmar la base
+        env:
+          WIZSHIELD_THREATDB_KEY: ${{ secrets.THREATDB_SIGNING_KEY }}
+        run: |
+          if [ -z "$WIZSHIELD_THREATDB_KEY" ]; then
+            echo "::error::Falta el secret THREATDB_SIGNING_KEY; no se publica nada."
+            exit 1
+          fi
+          # Identidad de firma: raíz época 0, o la sucesora de mayor época
+          # si la base curada ya lleva su key-transition firmada.
+          read -r KEY_ID KEY_EPOCH <<EOF
+          $(python3 - <<'PY'
+          best = ("wizshield-db-2026", 0)
+          with open("manual/threatdb-payload.txt", encoding="utf-8") as f:
+              for line in f:
+                  if line.startswith("key-transition:"):
+                      parts = line.strip().split("|")
+                      if len(parts) == 7 and int(parts[2]) > best[1]:
+                          best = (parts[1], int(parts[2]))
+          print(best[0], best[1])
+          PY
+          )
+          EOF
+          echo "Firmando como $KEY_ID época $KEY_EPOCH"
+          SEQ=$(date -u +%H%M | sed 's/^0*//')
+          SEQ=${SEQ:-1}
+          python3 backend/pipeline.py \
+            --curated manual/threatdb-payload.txt \
+            --out backend/dist \
+            --key-id "$KEY_ID" \
+            --key-epoch "$KEY_EPOCH" \
+            --sequence "$SEQ"
+
+      - name: Verificar firma y manifest antes de publicar
+        run: python3 backend/verify_dist.py backend/dist
+
+      - name: Resumen en el log (conteos, sin indicadores)
+        run: cat backend/dist/manifest.json
+
+      - name: Publicar en la release threatdb-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view threatdb-latest >/dev/null 2>&1; then
+            gh release create threatdb-latest \
+              --title "WizShield ThreatDb (actualización automática)" \
+              --notes "Base de amenazas firmada de WizShield. Se regenera cada 6 horas desde fuentes con licencia comercial (CERT Polska, abuse.ch CC0). La app verifica checksum y firma ECDSA antes de aplicarla." \
+              --latest=false
+          fi
+          gh release upload threatdb-latest \
+            backend/dist/threatdb.wizdb.gz \
+            backend/dist/manifest.json \
+            --clobber
